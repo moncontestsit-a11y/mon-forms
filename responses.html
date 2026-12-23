@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MON Public Responses Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    .topbar { background: linear-gradient(135deg, #0f766e, #0284c7, #4f46e5); color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .topbar a { color: #e0f2fe; text-decoration: none; font-weight: 600; margin-left: 14px; }
+    .wrap { max-width: 1120px; margin: 24px auto; padding: 0 16px 48px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .stat { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 6px 18px rgba(15,23,42,.05); border-left: 5px solid #0284c7; }
+    .stat .num { font-size: 28px; font-weight: 800; color: #0f172a; }
+    .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 6px 18px rgba(15,23,42,.05); margin-bottom: 18px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    input, select, button { padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; }
+    button { background: #0f172a; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div><strong>MON Public Responses Dashboard</strong></div>
+    <div>
+      <a href="./index.html?form=demo_2027">Student Form</a>
+      <a href="./builder.html">Admin Builder</a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="card">
+      <div class="controls">
+        <select id="formFilter" onchange="loadResponses()"></select>
+        <input id="searchBox" placeholder="Search responses..." oninput="renderTable()" style="flex:1;min-width:200px;" />
+        <button onclick="exportCSV()">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div style="color:#64748b;font-size:13px;">Total Submissions</div><div class="num" id="totalCount">0</div></div>
+      <div class="stat" style="border-left-color:#4f46e5;"><div style="color:#64748b;font-size:13px;">Latest Submission</div><div class="num" id="latestTime" style="font-size:16px;margin-top:8px;">—</div></div>
+    </div>
+
+    <div class="card">
+      <canvas id="summaryChart" height="90"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table id="respTable"><thead></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzmcqmmDiPcJP3s4Rze5NS8cwvzhvhQ1zX00igmcTfZD5sWBf8H6I0-TdG46HxJF6PF2A/exec";
+    let rawRows = [];
+    let chart = null;
+
+    async function init() {
+      const params = new URLSearchParams(location.search);
+      const preForm = params.get("form") || "";
+      const res = await fetch(`${API_URL}?action=list_forms`);
+      const data = await res.json();
+      const sel = document.getElementById("formFilter");
+      sel.innerHTML = `<option value="">All Forms</option>`;
+      (data.forms || []).forEach(f => {
+        const o = document.createElement("option");
+        o.value = f.form_id;
+        o.textContent = `${f.title || f.form_id} (${f.form_id})`;
+        if (f.form_id === preForm) o.selected = true;
+        sel.appendChild(o);
+      });
+      loadResponses();
+    }
+
+    async function loadResponses() {
+      const formId = document.getElementById("formFilter").value;
+      const res = await fetch(`${API_URL}?action=public_responses&form_id=${encodeURIComponent(formId)}`);
+      const data = await res.json();
+      rawRows = data.responses || [];
+      document.getElementById("totalCount").textContent = rawRows.length;
+      document.getElementById("latestTime").textContent = rawRows.length ? new Date(rawRows[rawRows.length - 1].submitted_at).toLocaleString() : "—";
+      renderChart();
+      renderTable();
+    }
+
+    function renderChart() {
+      const byForm = {};
+      rawRows.forEach(r => { byForm[r.form_id] = (byForm[r.form_id] || 0) + 1; });
+      const labels = Object.keys(byForm);
+      const vals = Object.values(byForm);
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById("summaryChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Responses",
+            data: vals,
+            backgroundColor: ["#4f46e5", "#06b6d4", "#10b981", "#f59e0b", "#ec4899"]
+          }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function filteredRows() {
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      if (!q) return rawRows;
+      return rawRows.filter(r => JSON.stringify(r).toLowerCase().includes(q));
+    }
+
+    function renderTable() {
+      const rows = filteredRows();
+      const keys = Array.from(new Set(rows.flatMap(r => Object.keys(r.response || {}))));
+      const thead = document.querySelector("#respTable thead");
+      const tbody = document.querySelector("#respTable tbody");
+      thead.innerHTML = `<tr><th>Submitted At</th><th>Form ID</th>${keys.map(k => `<th>${k}</th>`).join("")}</tr>`;
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${new Date(r.submitted_at).toLocaleString()}</td>
+          <td>${r.form_id}</td>
+          ${keys.map(k => `<td>${Array.isArray(r.response?.[k]) ? r.response[k].join(", ") : (r.response?.[k] ?? "")}</td>`).join("")}
+        </tr>
+      `).join("");
+    }
+
+    function exportCSV() {
+      const rows = filteredRows();
+      const keys = Array.from(new Set(rows.flatMap(r => Object.keys(r.response || {}))));
+      const header = ["submitted_at", "form_id", ...keys];
+      const lines = [header.join(",")];
+      rows.forEach(r => {
+        const vals = [r.submitted_at, r.form_id, ...keys.map(k => r.response?.[k] ?? "")];
+        lines.push(vals.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "mon_responses.csv";
+      a.click();
+    }
+
+    init();
+  </script>
+</body>
+</html>
