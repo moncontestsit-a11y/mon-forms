@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MON Registration Form</title>
+  <style>
+    :root { --theme: #4f46e5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: linear-gradient(180deg, #eef2ff 0%, #f8fafc 45%); color: #0f172a; }
+    .wrap { max-width: 760px; margin: 28px auto; padding: 0 16px 60px; }
+    .banner { background: linear-gradient(135deg, var(--theme), #06b6d4); color: #fff; border-radius: 18px; padding: 26px; box-shadow: 0 14px 30px rgba(79,70,229,.18); }
+    .banner img { max-height: 54px; border-radius: 10px; background: #fff; padding: 4px 8px; margin-bottom: 10px; }
+    .progress-wrap { height: 8px; background: rgba(255,255,255,.3); border-radius: 999px; overflow: hidden; margin-top: 16px; }
+    .progress-bar { height: 100%; background: #fde047; width: 0%; transition: width .3s ease; }
+    .card { background: #fff; border-radius: 16px; padding: 22px; margin-top: 16px; box-shadow: 0 8px 22px rgba(15,23,42,.06); border-left: 5px solid var(--theme); }
+    .timer-bar { display: flex; justify-content: space-between; align-items: center; background: #fef3c7; color: #92400e; padding: 10px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 14px; }
+    .q { margin-bottom: 18px; }
+    .q label.q-label { display: block; font-weight: 700; margin-bottom: 6px; }
+    input[type="text"], input[type="email"], input[type="number"], select, textarea { width: 100%; padding: 11px 13px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 15px; }
+    .opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; margin-top: 6px; cursor: pointer; }
+    .nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; }
+    button { border: 0; border-radius: 11px; padding: 12px 20px; font-weight: 700; font-size: 15px; cursor: pointer; }
+    .btn-primary { background: var(--theme); color: #fff; }
+    .btn-soft { background: #e2e8f0; color: #0f172a; }
+    .req { color: #dc2626; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="banner" id="headerCard">
+      <div id="logoBox"></div>
+      <h1 id="formTitle" style="margin:0;font-size:26px;">Loading...</h1>
+      <p id="formDesc" style="margin:8px 0 0;opacity:.95;"></p>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    </div>
+    <div id="formBody"></div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzmcqmmDiPcJP3s4Rze5NS8cwvzhvhQ1zX00igmcTfZD5sWBf8H6I0-TdG46HxJF6PF2A/exec";
+    const formId = new URLSearchParams(location.search).get("form") || "demo_2027";
+    let form = null, sections = [], answers = {}, currentIdx = 0, timerId = null, historyStack = [];
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+
+    async function boot() {
+      const res = await fetch(`${API_URL}?action=config&form_id=${encodeURIComponent(formId)}`);
+      const data = await res.json();
+      if (!data.ok) { document.getElementById("formTitle").textContent = "Form not found"; return; }
+      form = data.form;
+      document.documentElement.style.setProperty("--theme", form.theme_color || "#4f46e5");
+      document.getElementById("formTitle").textContent = form.title || formId;
+      document.getElementById("formDesc").textContent = form.description || "";
+      if (form.logo_url) document.getElementById("logoBox").innerHTML = `<img src="${form.logo_url}" alt="logo" />`;
+
+      const s = form.settings || {};
+      const now = Date.now();
+      if (s.open_at && now < new Date(s.open_at).getTime()) return showNotice("This form is not open yet.");
+      if (s.close_at && now > new Date(s.close_at).getTime()) return showNotice("Submissions for this form are closed.");
+      if (s.limit_one && localStorage.getItem(`mon_submitted_${formId}`)) return showNotice("You have already submitted a response for this form.");
+
+      sections = (Array.isArray(s.sections) && s.sections.length)
+        ? s.sections
+        : [{ id: "sec_1", title: "Registration", questions: form.questions || [], timer_seconds: 0, default_next: "SUBMIT" }];
+
+      if (s.shuffle_questions) {
+        sections = sections.map(sec => ({ ...sec, questions: shuffle(sec.questions || []) }));
+      }
+      renderSection();
+    }
+
+    function showNotice(msg) {
+      document.getElementById("formBody").innerHTML = `<div class="card"><h3>${msg}</h3></div>`;
+    }
+
+    function renderSection() {
+      clearInterval(timerId);
+      const sec = sections[currentIdx];
+      const pct = Math.round(((currentIdx + 1) / sections.length) * 100);
+      document.getElementById("progressBar").style.width = `${pct}%`;
+
+      let timerHtml = "";
+      if (sec.timer_seconds > 0) {
+        const key = `mon_timer_${formId}_${sec.id}`;
+        let endTime = Number(sessionStorage.getItem(key) || 0);
+        if (!endTime) { endTime = Date.now() + sec.timer_seconds * 1000; sessionStorage.setItem(key, String(endTime)); }
+        timerHtml = `<div class="timer-bar"><span>${sec.title}</span><span id="countdown">--:--</span></div>`;
+        timerId = setInterval(() => {
+          const rem = Math.max(0, Math.floor((endTime - Date.now()) / 1000));
+          const m = String(Math.floor(rem / 60)).padStart(2, "0");
+          const sc = String(rem % 60).padStart(2, "0");
+          const el = document.getElementById("countdown");
+          if (el) el.textContent = `Time left: ${m}:${sc}`;
+          if (rem <= 0) {
+            clearInterval(timerId);
+            if (form.settings?.auto_submit_timeout !== false) submitForm(true);
+            else goNext(true);
+          }
+        }, 500);
+      }
+
+      const qsHtml = (sec.questions || []).map(q => {
+        const val = answers[q.label] ?? "";
+        const req = q.required ? `<span class="req">*</span>` : "";
+        let inputHtml = "";
+        if (q.type === "textarea") {
+          inputHtml = `<textarea rows="3" data-label="${esc(q.label)}" ${q.required?"required":""}>${esc(val)}</textarea>`;
+        } else if (q.type === "select") {
+          inputHtml = `<select data-label="${esc(q.label)}" ${q.required?"required":""}><option value="">Select...</option>${(q.options||[]).map(o=>`<option value="${esc(o)}" ${val===o?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
+        } else if (q.type === "radio") {
+          inputHtml = (q.options||[]).map(o => `<label class="opt"><input type="radio" name="${esc(q.id)}" value="${esc(o)}" data-label="${esc(q.label)}" ${val===o?"checked":""} /> ${esc(o)}</label>`).join("");
+        } else if (q.type === "checkbox") {
+          const arr = Array.isArray(val) ? val : [];
+          inputHtml = (q.options||[]).map(o => `<label class="opt"><input type="checkbox" value="${esc(o)}" data-label="${esc(q.label)}" ${arr.includes(o)?"checked":""} /> ${esc(o)}</label>`).join("");
+        } else {
+          inputHtml = `<input type="${q.type || "text"}" data-label="${esc(q.label)}" value="${esc(val)}" ${q.required?"required":""} />`;
+        }
+        return `<div class="q"><label class="q-label">${esc(q.label)} ${req}</label>${inputHtml}</div>`;
+      }).join("");
+
+      const isLast = (sec.default_next === "SUBMIT") || (currentIdx === sections.length - 1 && !(sec.branch_rules||[]).length);
+      document.getElementById("formBody").innerHTML = `
+        <form class="card" onsubmit="event.preventDefault(); goNext(false);">
+          ${timerHtml}
+          <h3 style="margin-top:0;">${esc(sec.title)}</h3>
+          ${sec.description ? `<p style="color:#64748b;">${esc(sec.description)}</p>` : ""}
+          ${qsHtml}
+          <div class="nav">
+            ${historyStack.length ? `<button type="button" class="btn-soft" onclick="goBack()">Back</button>` : `<span></span>`}
+            <button type="submit" class="btn-primary">${isLast ? "Submit Registration" : "Next Section"}</button>
+          </div>
+        </form>
+      `;
+    }
+
+    function esc(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+
+    function collectSectionAnswers() {
+      const sec = sections[currentIdx];
+      const body = document.getElementById("formBody");
+      (sec.questions || []).forEach(q => {
+        if (q.type === "radio") {
+          const checked = body.querySelector(`input[name="${CSS.escape(q.id)}"]:checked`);
+          answers[q.label] = checked ? checked.value : "";
+        } else if (q.type === "checkbox") {
+          answers[q.label] = [...body.querySelectorAll(`input[type="checkbox"][data-label="${CSS.escape(q.label)}"]:checked`)].map(i => i.value);
+        } else {
+          const el = body.querySelector(`[data-label="${CSS.escape(q.label)}"]`);
+          if (el) answers[q.label] = el.value;
+        }
+      });
+    }
+
+    function goNext(skipValidation) {
+      const formEl = document.querySelector("#formBody form");
+      if (!skipValidation && formEl && !formEl.reportValidity()) return;
+      collectSectionAnswers();
+
+      const sec = sections[currentIdx];
+      let target = sec.default_next || "NEXT";
+      for (const rule of (sec.branch_rules || [])) {
+        const val = answers[Object.keys(answers).find(k => String(answers[k]) === rule.option)];
+        if (val !== undefined) { target = rule.target; break; }
+      }
+
+      if (target === "SUBMIT") return submitForm(false);
+      historyStack.push(currentIdx);
+      if (target && target !== "NEXT") {
+        const idx = sections.findIndex(s => s.id === target);
+        if (idx >= 0) { currentIdx = idx; return renderSection(); }
+      }
+      if (currentIdx + 1 < sections.length) { currentIdx++; renderSection(); }
+      else submitForm(false);
+    }
+
+    function goBack() {
+      if (!historyStack.length) return;
+      currentIdx = historyStack.pop();
+      renderSection();
+    }
+
+    async function submitForm(timedOut) {
+      clearInterval(timerId);
+      collectSectionAnswers();
+      if (timedOut) answers["_timed_out"] = "true";
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "submit", form_id: formId, response: answers })
+      });
+      if (form.settings?.limit_one) localStorage.setItem(`mon_submitted_${formId}`, "1");
+      const msg = form.settings?.confirm_msg || "Thank you! Your registration has been recorded.";
+      showNotice(`${msg} <br><br><a href="./responses.html?form=${encodeURIComponent(formId)}">View Public Responses</a>`);
+    }
+
+    boot();
+  </script>
+</body>
+</html>
