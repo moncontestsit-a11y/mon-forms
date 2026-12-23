@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MON Form Builder — Admin</title>
+  <style>
+    :root { --primary: #4f46e5; --accent: #06b6d4; --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .topbar { background: linear-gradient(135deg, #312e81, #4f46e5 55%, #06b6d4); color: #fff; padding: 16px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .topbar a { color: #e0e7ff; text-decoration: none; font-weight: 600; margin-left: 14px; }
+    .container { max-width: 1020px; margin: 24px auto; padding: 0 16px 48px; }
+    .card { background: var(--card); border-radius: 16px; padding: 22px; box-shadow: 0 10px 25px rgba(15,23,42,.06); margin-bottom: 18px; border-top: 4px solid var(--primary); }
+    .login-box { max-width: 420px; margin: 48px auto; }
+    h2, h3 { margin: 0 0 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 5px; color: #334155; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #fff; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .section-card { background: #f8fafc; border: 1px solid #dbeafe; border-left: 5px solid #4f46e5; border-radius: 14px; padding: 16px; margin-top: 14px; }
+    .q-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-top: 10px; }
+    button { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-primary { background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff; }
+    .btn-accent { background: linear-gradient(135deg, #0ea5e9, #06b6d4); color: #fff; }
+    .btn-soft { background: #e2e8f0; color: #0f172a; }
+    .btn-danger { background: #fee2e2; color: #991b1b; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .pill { display: inline-block; background: #eef2ff; color: #3730a3; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .status-msg { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: 14px; display: none; }
+    .ok { display: block; background: #dcfce7; color: #166534; }
+    .err { display: block; background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
+    .check-inline { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-top: 10px; }
+    .check-inline input { width: auto; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div><strong>MON Form Builder</strong> <span class="pill" id="userBadge">Locked</span></div>
+    <div>
+      <a href="./index.html?form=demo_2027" target="_blank">Student Form</a>
+      <a href="./responses.html" target="_blank">Public Responses</a>
+      <button class="btn-soft" id="logoutBtn" style="display:none;margin-left:12px;padding:6px 12px;" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card login-box" id="loginCard">
+      <h2>Admin Login</h2>
+      <p style="color:var(--muted);font-size:14px;">Sign in using your <code>Admin_Users</code> credentials.</p>
+      <label>Username</label>
+      <input id="loginUser" placeholder="admin" />
+      <label>Password</label>
+      <input id="loginPass" type="password" placeholder="••••••••" />
+      <div class="row-actions">
+        <button class="btn-primary" style="width:100%;" onclick="login()">Sign In to Builder</button>
+      </div>
+      <div id="loginMsg" class="status-msg"></div>
+    </div>
+
+    <div id="builderApp" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <h3>Existing Forms</h3>
+          <button class="btn-soft" onclick="loadFormsList()">Refresh List</button>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>Select Form to Edit</label>
+            <select id="formPicker" onchange="loadSelectedForm(this.value)"></select>
+          </div>
+          <div>
+            <label>Quick Actions</label>
+            <div class="row-actions" style="margin-top:0;">
+              <button class="btn-soft" onclick="newFormTemplate()">+ New Blank Form</button>
+              <button class="btn-accent" onclick="copyLinks()">Copy Student & Responses Links</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>1. Form Identity & Theme</h3>
+        <div class="grid-3">
+          <div><label>Form ID (slug)</label><input id="formId" value="math_kangaroo_2027" /></div>
+          <div><label>Status</label><select id="status"><option value="active">active</option><option value="closed">closed</option><option value="draft">draft</option></select></div>
+          <div><label>Theme Color</label><input id="themeColor" type="color" value="#4f46e5" style="height:42px;padding:4px;" /></div>
+        </div>
+        <label>Form Title</label>
+        <input id="title" value="Math Kangaroo 2027 Registration" />
+        <label>Description</label>
+        <textarea id="description" rows="2">Official MON competition registration form.</textarea>
+        <label>Logo URL (optional)</label>
+        <input id="logoUrl" placeholder="https://..." />
+      </div>
+
+      <div class="card">
+        <h3>2. Google Forms-Style Settings</h3>
+        <div class="grid-3">
+          <div><label>Opens At</label><input id="openAt" type="datetime-local" /></div>
+          <div><label>Closes At</label><input id="closeAt" type="datetime-local" /></div>
+          <div><label>Confirmation Message</label><input id="confirmMsg" value="Thank you! Your registration has been recorded." /></div>
+        </div>
+        <div class="grid-3">
+          <label class="check-inline"><input id="limitOne" type="checkbox" /> Limit to 1 response (browser)</label>
+          <label class="check-inline"><input id="shuffleQ" type="checkbox" /> Shuffle questions per section</label>
+          <label class="check-inline"><input id="autoSubmitTimeout" type="checkbox" checked /> Auto-submit if timer expires</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3>3. Sections, Timers & Branching</h3>
+          <button class="btn-accent" onclick="addSection()">+ Add Section</button>
+        </div>
+        <div id="sectionsWrap"></div>
+        <div class="row-actions" style="margin-top:20px;">
+          <button class="btn-primary" onclick="saveForm()">Save Form to Sheet</button>
+          <button class="btn-soft" onclick="openPreview()">Preview Form</button>
+        </div>
+        <div id="builderMsg" class="status-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzmcqmmDiPcJP3s4Rze5NS8cwvzhvhQ1zX00igmcTfZD5sWBf8H6I0-TdG46HxJF6PF2A/exec";
+    const BASE_URL = location.href.replace(/builder\.html.*$/i, "");
+    let auth = null;
+    let sections = [];
+
+    function showMsg(id, text, ok = true) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = "status-msg " + (ok ? "ok" : "err");
+    }
+
+    async function login() {
+      const username = document.getElementById("loginUser").value.trim();
+      const password = document.getElementById("loginPass").value;
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "login", username, password })
+        });
+        const data = await res.json();
+        if (!data.ok) return showMsg("loginMsg", data.error || "Login failed", false);
+        auth = { username, password, role: data.user.role };
+        sessionStorage.setItem("mon_builder_auth", JSON.stringify(auth));
+        enterBuilder();
+      } catch (e) {
+        showMsg("loginMsg", e.message, false);
+      }
+    }
+
+    function logout() {
+      sessionStorage.removeItem("mon_builder_auth");
+      auth = null;
+      location.reload();
+    }
+
+    function enterBuilder() {
+      document.getElementById("loginCard").classList.add("hidden");
+      document.getElementById("builderApp").classList.remove("hidden");
+      document.getElementById("logoutBtn").style.display = "inline-block";
+      document.getElementById("userBadge").textContent = `${auth.username} (${auth.role})`;
+      newFormTemplate();
+      loadFormsList();
+    }
+
+    async function loadFormsList() {
+      const res = await fetch(`${API_URL}?action=list_forms`);
+      const data = await res.json();
+      const picker = document.getElementById("formPicker");
+      picker.innerHTML = `<option value="">-- Choose a form --</option>`;
+      (data.forms || []).forEach(f => {
+        const opt = document.createElement("option");
+        opt.value = f.form_id;
+        opt.textContent = `${f.title || f.form_id} (${f.form_id}) [${f.status}]`;
+        picker.appendChild(opt);
+      });
+    }
+
+    async function loadSelectedForm(formId) {
+      if (!formId) return;
+      const res = await fetch(`${API_URL}?action=config&form_id=${encodeURIComponent(formId)}`);
+      const data = await res.json();
+      if (!data.ok) return showMsg("builderMsg", data.error, false);
+      const f = data.form;
+      document.getElementById("formId").value = f.form_id || "";
+      document.getElementById("title").value = f.title || "";
+      document.getElementById("description").value = f.description || "";
+      document.getElementById("logoUrl").value = f.logo_url || "";
+      document.getElementById("themeColor").value = f.theme_color || "#4f46e5";
+      document.getElementById("status").value = f.status || "active";
+
+      const s = f.settings || {};
+      document.getElementById("openAt").value = s.open_at || "";
+      document.getElementById("closeAt").value = s.close_at || "";
+      document.getElementById("confirmMsg").value = s.confirm_msg || "Thank you! Your registration has been recorded.";
+      document.getElementById("limitOne").checked = !!s.limit_one;
+      document.getElementById("shuffleQ").checked = !!s.shuffle_questions;
+      document.getElementById("autoSubmitTimeout").checked = s.auto_submit_timeout !== false;
+
+      if (Array.isArray(s.sections) && s.sections.length) {
+        sections = s.sections;
+      } else {
+        sections = [{
+          id: "sec_1",
+          title: "Section 1: Participant Details",
+          description: "",
+          timer_seconds: 0,
+          default_next: "SUBMIT",
+          questions: f.questions || []
+        }];
+      }
+      renderSections();
+    }
+
+    function newFormTemplate() {
+      document.getElementById("formId").value = "math_kangaroo_2027";
+      document.getElementById("title").value = "Math Kangaroo 2027 Registration";
+      document.getElementById("description").value = "Official MON competition registration form.";
+      document.getElementById("status").value = "active";
+      sections = [
+        {
+          id: "sec_1",
+          title: "Section 1: Student Info & Branching",
+          description: "Choose your category to jump to the matching section.",
+          timer_seconds: 0,
+          default_next: "sec_2",
+          branch_rules: [{ option: "Online", target: "sec_3" }],
+          questions: [
+            { id: "q1", label: "Full Name", type: "text", required: true, options: [] },
+            { id: "q2", label: "Email Address", type: "email", required: true, options: [] },
+            { id: "q3", label: "Attendance Mode", type: "radio", required: true, options: ["On-site", "Online"] }
+          ]
+        },
+        {
+          id: "sec_2",
+          title: "Section 2: On-site Venue Details",
+          description: "Timed section example (3 minutes).",
+          timer_seconds: 180,
+          default_next: "SUBMIT",
+          branch_rules: [],
+          questions: [
+            { id: "q4", label: "Preferred City", type: "select", required: true, options: ["Yangon", "Mandalay", "Taunggyi"] }
+          ]
+        },
+        {
+          id: "sec_3",
+          title: "Section 3: Online Exam Setup",
+          description: "For online participants.",
+          timer_seconds: 120,
+          default_next: "SUBMIT",
+          branch_rules: [],
+          questions: [
+            { id: "q5", label: "Device / Backup Internet", type: "text", required: true, options: [] }
+          ]
+        }
+      ];
+      renderSections();
+    }
+
+    function addSection() {
+      sections.push({
+        id: `sec_${sections.length + 1}`,
+        title: `Section ${sections.length + 1}`,
+        description: "",
+        timer_seconds: 0,
+        default_next: "SUBMIT",
+        branch_rules: [],
+        questions: []
+      });
+      renderSections();
+    }
+
+    function addQuestion(sIdx) {
+      syncSectionsFromDOM();
+      const s = sections[sIdx];
+      s.questions.push({ id: `q_${Date.now().toString().slice(-5)}`, label: "", type: "text", required: false, options: [] });
+      renderSections();
+    }
+
+    function sectionTargetOptions(selected) {
+      const opts = [`<option value="NEXT" ${selected==="NEXT"?"selected":""}>Next Section</option>`, `<option value="SUBMIT" ${selected==="SUBMIT"?"selected":""}>Submit Form</option>`];
+      sections.forEach(sec => {
+        opts.push(`<option value="${sec.id}" ${selected===sec.id?"selected":""}>Go to ${sec.title} (${sec.id})</option>`);
+      });
+      return opts.join("");
+    }
+
+    function renderSections() {
+      const wrap = document.getElementById("sectionsWrap");
+      wrap.innerHTML = "";
+      sections.forEach((sec, sIdx) => {
+        const div = document.createElement("div");
+        div.className = "section-card";
+        const rules = sec.branch_rules || [];
+        div.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="pill">${sec.id}</span>
+            <button class="btn-danger" onclick="removeSection(${sIdx})">Remove Section</button>
+          </div>
+          <div class="grid-3">
+            <div><label>Section Title</label><input data-s="title" value="${esc(sec.title)}" /></div>
+            <div><label>Timer (seconds, 0 = none)</label><input data-s="timer" type="number" min="0" value="${sec.timer_seconds || 0}" /></div>
+            <div><label>After Section</label><select data-s="next">${sectionTargetOptions(sec.default_next || "NEXT")}</select></div>
+          </div>
+          <label>Section Description</label>
+          <input data-s="desc" value="${esc(sec.description || "")}" />
+
+          <div class="grid-2" style="margin-top:8px;">
+            <div><label>Branching: If answer equals</label><input data-s="rule_opt" value="${esc(rules[0]?.option || "")}" placeholder="e.g. Online" /></div>
+            <div><label>Jump to Section</label><select data-s="rule_target">${sectionTargetOptions(rules[0]?.target || "NEXT")}</select></div>
+          </div>
+
+          <div class="q-list">
+            ${(sec.questions || []).map((q, qIdx) => `
+              <div class="q-card">
+                <div class="grid-3">
+                  <div><label>Question Label</label><input data-q="label" value="${esc(q.label)}" /></div>
+                  <div>
+                    <label>Type</label>
+                    <select data-q="type">
+                      ${["text","email","number","select","radio","checkbox","textarea"].map(t => `<option value="${t}" ${q.type===t?"selected":""}>${t}</option>`).join("")}
+                    </select>
+                  </div>
+                  <div><label>Options (comma separated)</label><input data-q="opts" value="${esc((q.options||[]).join(", "))}" /></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label class="check-inline"><input data-q="req" type="checkbox" ${q.required?"checked":""} /> Required</label>
+                  <button class="btn-soft" onclick="removeQ(${sIdx},${qIdx})">Delete</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+          <div class="row-actions">
+            <button class="btn-soft" onclick="addQuestion(${sIdx})">+ Add Question</button>
+          </div>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+    }
+
+    function syncSectionsFromDOM() {
+      const cards = [...document.querySelectorAll(".section-card")];
+      sections = cards.map((card, i) => {
+        const old = sections[i] || { id: `sec_${i+1}` };
+        const ruleOpt = card.querySelector('[data-s="rule_opt"]').value.trim();
+        const ruleTarget = card.querySelector('[data-s="rule_target"]').value;
+        const questions = [...card.querySelectorAll(".q-card")].map((qc, qi) => ({
+          id: old.questions?.[qi]?.id || `q_${i+1}_${qi+1}`,
+          label: qc.querySelector('[data-q="label"]').value.trim(),
+          type: qc.querySelector('[data-q="type"]').value,
+          options: qc.querySelector('[data-q="opts"]').value.split(",").map(x => x.trim()).filter(Boolean),
+          required: qc.querySelector('[data-q="req"]').checked
+        }));
+        return {
+          id: old.id,
+          title: card.querySelector('[data-s="title"]').value.trim() || `Section ${i+1}`,
+          description: card.querySelector('[data-s="desc"]').value.trim(),
+          timer_seconds: Number(card.querySelector('[data-s="timer"]').value || 0),
+          default_next: card.querySelector('[data-s="next"]').value,
+          branch_rules: ruleOpt ? [{ option: ruleOpt, target: ruleTarget }] : [],
+          questions
+        };
+      });
+    }
+
+    function removeSection(i) { syncSectionsFromDOM(); sections.splice(i, 1); renderSections(); }
+    function removeQ(si, qi) { syncSectionsFromDOM(); sections[si].questions.splice(qi, 1); renderSections(); }
+
+    async function saveForm() {
+      syncSectionsFromDOM();
+      const flatQuestions = sections.flatMap(s => s.questions);
+      const formId = document.getElementById("formId").value.trim();
+      const payload = {
+        action: "save_form",
+        username: auth.username,
+        password: auth.password,
+        form: {
+          form_id: formId,
+          title: document.getElementById("title").value.trim(),
+          description: document.getElementById("description").value.trim(),
+          logo_url: document.getElementById("logoUrl").value.trim(),
+          theme_color: document.getElementById("themeColor").value,
+          status: document.getElementById("status").value,
+          questions: flatQuestions,
+          settings: {
+            open_at: document.getElementById("openAt").value,
+            close_at: document.getElementById("closeAt").value,
+            confirm_msg: document.getElementById("confirmMsg").value.trim(),
+            limit_one: document.getElementById("limitOne").checked,
+            shuffle_questions: document.getElementById("shuffleQ").checked,
+            auto_submit_timeout: document.getElementById("autoSubmitTimeout").checked,
+            sections
+          }
+        }
+      };
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) return showMsg("builderMsg", data.error || "Save failed", false);
+      showMsg("builderMsg", `Saved "${formId}"! Student link: ${BASE_URL}?form=${encodeURIComponent(formId)}`, true);
+      loadFormsList();
+    }
+
+    function openPreview() {
+      const id = encodeURIComponent(document.getElementById("formId").value.trim());
+      window.open(`${BASE_URL}?form=${id}`, "_blank");
+    }
+
+    function copyLinks() {
+      const id = encodeURIComponent(document.getElementById("formId").value.trim());
+      const txt = `Form: ${BASE_URL}?form=${id}\nResponses: ${BASE_URL}responses.html?form=${id}`;
+      navigator.clipboard.writeText(txt);
+      showMsg("builderMsg", "Copied Student Form & Public Responses links!", true);
+    }
+
+    const saved = sessionStorage.getItem("mon_builder_auth");
+    if (saved) { auth = JSON.parse(saved); enterBuilder(); }
+  </script>
+</body>
+</html>
